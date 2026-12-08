@@ -26,6 +26,7 @@
 ```powershell
 npm install
 npm run build      # → src-tauri\target\release\chatlive.exe
+npm run installer  # → src-tauri\target\release\bundle\nsis\Chatlive_x.x.x_x64-setup.exe
 npm run dev        # โหมดพัฒนา
 ```
 
