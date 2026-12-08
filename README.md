@@ -14,6 +14,9 @@
 - ปรับได้ทุกอย่าง: ขนาด สี ฟอนต์ ความโปร่งใส แอนิเมชัน ความเร็ว/หน่วงเวลาแชท
 - แสดงชื่อ รูปโปรไฟล์ ป้าย เจ้าของช่อง/MOD/สมาชิก, Super Chat, Bits, อีโมจิ/อีโมต
 - ปิดหน้าตั้งค่าแล้วแอปไปอยู่ที่ System Tray แชทยังอยู่
+- กรองแชท: ซ่อนคำสั่งบอท `!`, บล็อกคำ/ชื่อ, ไฮไลต์คำ, แสดงเฉพาะ Super Chat
+- เสียงแจ้งเตือนเมื่อมี Super Chat / Bits / สมาชิกใหม่ และอ่านแชทออกเสียงภาษาไทย
+- ธีมสำเร็จรูป 6 แบบ, เปิดพร้อม Windows, อัปเดตอัตโนมัติ
 - เบา: Tauri v2 + WebView2, ไฟล์ .exe เดียว ~4 MB ไม่ต้องใช้ API key หรือล็อกอิน
 
 ## ลิงก์ที่รองรับ
@@ -29,6 +32,15 @@ npm run build      # → src-tauri\target\release\chatlive.exe
 npm run installer  # → src-tauri\target\release\bundle\nsis\Chatlive_x.x.x_x64-setup.exe
 npm run dev        # โหมดพัฒนา
 ```
+
+## ออกเวอร์ชันใหม่ (อัปเดตอัตโนมัติ)
+1. เปลี่ยน `version` ใน `src-tauri/tauri.conf.json` และ `src-tauri/Cargo.toml`
+2. build พร้อมเซ็น — คีย์อยู่ที่ `%USERPROFILE%\.tauri\chatlive.key` (**ห้าม commit, ห้ามทำหาย** ไม่งั้นผู้ใช้เดิมจะอัปเดตไม่ได้)
+   ```powershell
+   $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content -Raw "$env:USERPROFILE\.tauri\chatlive.key"; $env:TAURI_SIGNING_PRIVATE_KEY_PASSWORD = ""
+   npm run installer
+   ```
+3. สร้าง `latest.json` (version, signature จากไฟล์ `.sig`, url ของ setup.exe) แล้วอัปโหลดพร้อม setup.exe ไปที่ GitHub Release ใหม่
 
 ## Test
 ```powershell

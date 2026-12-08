@@ -1,11 +1,13 @@
 import { T, load, save } from './common.js';
 import { startSource, labelOf } from './sources.js';
+import { judge, plainText } from './filter.js';
 
 const win = T.window.getCurrentWindow();
 const list = document.getElementById('list');
 const http = (url, body = null) => T.core.invoke('http', { url, body });
 let s = load();
 let stops = [];
+let quietUntil = 0; // no alerts for the backlog a source sends right after connecting
 let each = {}; // url → { kind, msg }
 let status = { kind: 'idle', msg: 'ยังไม่ได้เชื่อมต่อ', each };
 
@@ -55,8 +57,50 @@ const el = (tag, cls, text) => Object.assign(document.createElement(tag), cls &&
 const img = (src, cls, alt = '') => Object.assign(new Image(), { src, className: cls, alt, referrerPolicy: 'no-referrer', draggable: false });
 const hue = (str) => [...str].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
 
+let ac;
+function chime(kind) {
+  ac ??= new AudioContext();
+  const t0 = ac.currentTime, vol = (s.soundVol / 100) * 0.35;
+  (kind === 'member' ? [659, 988] : [784, 1047, 1319]).forEach((f, i) => {
+    const o = ac.createOscillator(), g = ac.createGain(), t = t0 + i * 0.12;
+    o.type = 'sine';
+    o.frequency.value = f;
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+    o.connect(g).connect(ac.destination);
+    o.start(t);
+    o.stop(t + 0.75);
+  });
+}
+
+function speak(m) {
+  const paid = m.type === 'paid' || m.type === 'sticker';
+  if (s.tts === 'off' || (s.tts === 'paid' && !paid && m.type !== 'member')) return;
+  if (!paid && speechSynthesis.pending) return; // busy chat: skip instead of falling minutes behind
+  const text = plainText(m).slice(0, 200).trim();
+  const name = m.author.replace(/^@/, '');
+  const say = paid ? `${name} ส่ง ${m.amount} ${text}` : s.ttsName ? `${name} บอกว่า ${text}` : text;
+  if (!say.trim()) return;
+  const u = new SpeechSynthesisUtterance(say);
+  const voices = speechSynthesis.getVoices();
+  u.voice = voices.find((v) => v.name === s.ttsVoice) || voices.find((v) => v.lang.startsWith('th')) || null;
+  u.lang = u.voice?.lang || 'th-TH';
+  u.rate = s.ttsRate;
+  u.volume = s.soundVol / 100;
+  speechSynthesis.speak(u);
+}
+
+function notify(m) {
+  if (Date.now() < quietUntil) return;
+  if (s.sound && (m.type === 'paid' || m.type === 'sticker' || m.type === 'member')) chime(m.type);
+  speak(m);
+}
+
 function add(m) {
-  const row = el('div', 'msg ' + m.type);
+  const verdict = judge(m, s);
+  if (verdict === 'hide') return;
+  const row = el('div', 'msg ' + m.type + (verdict === 'highlight' ? ' hl' : ''));
   row.dataset.id = m.id;
   if (m.color) row.style.setProperty('--hl', m.color);
   if (m.avatar) row.append(img(m.avatar, 'av'));
@@ -80,6 +124,7 @@ function add(m) {
   row.append(body);
   list.append(row);
   trim();
+  notify(m);
   if (s.fadeSec > 0) setTimeout(() => { row.classList.add('out'); setTimeout(() => { row.remove(); trim(); }, 400); }, s.fadeSec * 1000);
 }
 
@@ -100,6 +145,7 @@ function connect(urls) {
   each = {};
   list.replaceChildren();
   trim();
+  quietUntil = Date.now() + 5000;
   for (const url of urls) {
     each[url] = { kind: 'connecting', msg: 'กำลังเชื่อมต่อ...', label: labelOf(url) };
     const onStatus = (kind, msg) => { if (each[url]) { each[url] = { ...each[url], kind, msg }; publish(); } };
@@ -124,6 +170,11 @@ const { listen } = T.event;
 listen('settings', (e) => apply(e.payload));
 listen('connect', (e) => connect(e.payload));
 listen('test', demo);
+listen('test-alert', () => {
+  speechSynthesis.cancel();
+  quietUntil = 0;
+  add({ id: 'alert' + Date.now(), type: 'paid', platform: 'youtube', author: 'น้องเมย์', amount: '฿100.00', color: '#ffca28', badges: {}, runs: [{ t: 'ทดสอบเสียงแจ้งเตือนค่ะ' }] });
+});
 listen('center', () => win.setPosition(new T.dpi.LogicalPosition(20, 80)));
 listen('status-request', () => T.event.emit('status', status));
 listen('toggle-lock', () => save({ ...s, locked: !s.locked }));

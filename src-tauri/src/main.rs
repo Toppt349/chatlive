@@ -26,6 +26,41 @@ async fn http(url: String, body: Option<String>, client: tauri::State<'_, reqwes
     res.text().await.map_err(|e| e.to_string())
 }
 
+/// Same for every window (they share one WebView2 environment). Keeps Tauri's defaults and lets the overlay play alert sounds without a click.
+pub const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --autoplay-policy=no-user-gesture-required";
+
+#[tauri::command]
+async fn check_update(app: AppHandle) -> Result<Option<String>, String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    Ok(update.map(|u| u.version))
+}
+
+/// Downloads the signed installer, runs it and restarts into the new version.
+#[tauri::command]
+async fn install_update(app: AppHandle) -> Result<(), String> {
+    use tauri_plugin_updater::UpdaterExt;
+    let update = app.updater().map_err(|e| e.to_string())?.check().await.map_err(|e| e.to_string())?;
+    if let Some(u) = update {
+        u.download_and_install(|_, _| {}, || {}).await.map_err(|e| e.to_string())?;
+        app.restart();
+    }
+    Ok(())
+}
+
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    use tauri_plugin_autostart::ManagerExt;
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+#[tauri::command]
+fn set_autostart(app: AppHandle, on: bool) -> Result<(), String> {
+    use tauri_plugin_autostart::ManagerExt;
+    let l = app.autolaunch();
+    if on { l.enable() } else { l.disable() }.map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn toggle_overlay(app: AppHandle) {
     if let Some(w) = app.get_webview_window("overlay") {
@@ -48,6 +83,7 @@ fn open_main(app: &AppHandle) {
         .decorations(false)
         .center()
         .content_protected(true)
+        .additional_browser_args(BROWSER_ARGS)
         .build();
 }
 
@@ -60,8 +96,13 @@ fn main() {
                 )
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            Some(vec!["--autostart"]),
+        ))
         .manage(reqwest::Client::builder().user_agent(UA).build().expect("http client"))
-        .invoke_handler(tauri::generate_handler![http, toggle_overlay])
+        .invoke_handler(tauri::generate_handler![http, toggle_overlay, check_update, install_update, get_autostart, set_autostart])
         .setup(|app| {
             let menu = Menu::with_items(
                 app,
@@ -92,7 +133,10 @@ fn main() {
                     }
                 })
                 .build(app)?;
-            open_main(app.handle());
+            // launched by Windows at sign-in: only the chat overlay, no settings window
+            if !std::env::args().any(|a| a == "--autostart") {
+                open_main(app.handle());
+            }
             Ok(())
         })
         .run(tauri::generate_context!())

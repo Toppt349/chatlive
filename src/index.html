@@ -15,6 +15,8 @@
     <symbol id="i-move" viewBox="0 0 24 24"><path d="M4 4h6M4 4v6M4 4l6 6M20 20h-6M20 20v-6M20 20l-6-6"/></symbol>
     <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
     <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a2 2 0 0 0 3.4 0"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10M18.4 6.6a9 9 0 1 1-12.8 0"/></symbol>
     <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
     <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
   </svg>
@@ -34,6 +36,7 @@
   <nav class="tabs">
     <button data-tab="connect"><svg><use href="#i-link" /></svg>เชื่อมต่อ</button>
     <button data-tab="text"><svg><use href="#i-chat" /></svg>ข้อความ</button>
+    <button data-tab="alert"><svg><use href="#i-bell" /></svg>แจ้งเตือน</button>
     <button data-tab="look"><svg><use href="#i-palette" /></svg>หน้าตา</button>
     <span class="tab-ink"></span>
   </nav>
@@ -41,6 +44,10 @@
   <main>
     <!-- CONNECT -->
     <section class="page" data-page="connect">
+      <div class="update" id="update" hidden>
+        <span>✨ มีเวอร์ชันใหม่ <b id="updateVer"></b></span>
+        <button class="btn primary" id="updateBtn">อัปเดตเลย</button>
+      </div>
       <div class="card hero-card">
         <div class="field">
           <svg class="ficon"><use href="#i-link" /></svg>
@@ -69,6 +76,11 @@
           <svg class="oicon"><use href="#i-move" /></svg>
           <span><b>แถบหัวกล่องแชท</b><small>โผล่เมื่อเอาเมาส์ชี้ ใช้ลากย้าย</small></span>
           <input type="checkbox" data-k="showHeader" /><i class="sw"></i>
+        </label>
+        <label class="opt">
+          <svg class="oicon"><use href="#i-power" /></svg>
+          <span><b>เปิดพร้อม Windows</b><small>เปิดเครื่องแล้วแชทขึ้นเลย (ไม่เปิดหน้าตั้งค่า)</small></span>
+          <input type="checkbox" id="autostart" /><i class="sw"></i>
         </label>
       </div>
     </section>
@@ -111,12 +123,55 @@
       </div>
     </section>
 
+    <!-- ALERTS -->
+    <section class="page" data-page="alert">
+      <div class="card">
+        <h3>เสียงแจ้งเตือน</h3>
+        <label class="opt slim">
+          <span><b>เสียงเมื่อมี Super Chat / Bits / สมาชิกใหม่</b></span>
+          <input type="checkbox" data-k="sound" /><i class="sw"></i>
+        </label>
+        <div class="range"><span>ความดัง</span><input type="range" min="0" max="100" data-k="soundVol" data-u="%" /><output></output></div>
+        <button class="btn ghost" id="testAlert">🔔 ทดสอบเสียง</button>
+      </div>
+      <div class="card">
+        <h3>อ่านแชทออกเสียง</h3>
+        <div class="chips" data-k="tts">
+          <button data-v="off">ปิด</button><button data-v="paid">เฉพาะ Super Chat / สมาชิก</button><button data-v="all">ทุกข้อความ</button>
+        </div>
+        <label class="opt slim">
+          <span><b>อ่านชื่อคนพิมพ์ด้วย</b></span>
+          <input type="checkbox" data-k="ttsName" /><i class="sw"></i>
+        </label>
+        <div class="range"><span>ความเร็วเสียง</span><input type="range" min="0.5" max="2" step="0.1" data-k="ttsRate" data-u="x" /><output></output></div>
+        <div class="sel"><span>เสียง</span><select id="voice"></select></div>
+        <p class="hint" id="voiceHint"></p>
+      </div>
+      <div class="card">
+        <h3>กรองแชท</h3>
+        <label class="opt slim">
+          <span><b>ซ่อนคำสั่งบอท</b><small>ข้อความที่ขึ้นต้นด้วย ! เช่น !followage</small></span>
+          <input type="checkbox" data-k="hideCommands" /><i class="sw"></i>
+        </label>
+        <label class="opt slim">
+          <span><b>แสดงเฉพาะ Super Chat / สมาชิก</b></span>
+          <input type="checkbox" data-k="onlyPaid" /><i class="sw"></i>
+        </label>
+        <label class="txt"><span>บล็อกคำหรือชื่อ</span><input type="text" data-k="blockWords" placeholder="คั่นด้วย , เช่น สแปม, @ชื่อคน" spellcheck="false" /></label>
+        <label class="txt"><span>ไฮไลต์คำ</span><input type="text" data-k="highlightWords" placeholder="คั่นด้วย , เช่น ชื่อคุณ, คำถาม" spellcheck="false" /></label>
+      </div>
+    </section>
+
     <!-- LOOK -->
     <section class="page" data-page="look">
       <div class="preview" id="preview">
         <div class="pv-msg"><i class="pv-av" style="background:#f59e0b"></i><div><span class="pv-name">สมชาย</span><span>สวัสดีครับ ไลฟ์สนุกมาก 🔥</span></div></div>
         <div class="pv-msg"><i class="pv-av" style="background:#6366f1"></i><div><span class="pv-name">น้องเมย์</span><span>เป็นกำลังใจให้นะคะ 💖</span></div></div>
         <div class="pv-msg"><i class="pv-av" style="background:#10b981"></i><div><span class="pv-name">GamerX</span><span>gg ez 555</span></div></div>
+      </div>
+      <div class="card">
+        <h3>ธีมสำเร็จรูป</h3>
+        <div class="themes" id="themes"></div>
       </div>
       <div class="card">
         <h3>สี</h3>

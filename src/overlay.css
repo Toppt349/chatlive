@@ -88,3 +88,6 @@ body:not(.locked) .panel:hover .grip { opacity: 1; }
 .plat.twitch { background-color: #9146ff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 1h7v5L7 8H5L3.5 9.5V8H2z' fill='white'/%3E%3Cpath d='M5 3v2M7 3v2' stroke='%239146ff'/%3E%3C/svg%3E"); }
 .no-plat .plat { display: none; }
 .av.letter { display: grid; place-items: center; color: #fff; font-weight: 700; font-size: calc(var(--av) * .45); text-shadow: none; }
+
+/* highlighted by keyword filter */
+.msg.hl { background: color-mix(in srgb, var(--accent) 38%, var(--msg)); box-shadow: inset 3px 0 0 var(--accent), 0 0 14px color-mix(in srgb, var(--accent) 45%, transparent); }

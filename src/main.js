@@ -17,12 +17,13 @@ function render() {
   for (const i of $$('input[data-k]')) {
     const v = s[i.dataset.k];
     if (i.type === 'checkbox') i.checked = v;
-    else i.value = v;
+    else if (i !== document.activeElement) i.value = v; // don't move the caret while typing
     if (i.type === 'range') showRange(i);
     if (i.type === 'color') i.nextElementSibling.style.setProperty('--c', v);
   }
   for (const g of $$('.chips[data-k]')) for (const b of g.children) b.classList.toggle('on', b.dataset.v === s[g.dataset.k]);
   renderSources();
+  $('voice').value = s.ttsVoice;
   $('lock').classList.toggle('on', s.locked);
   $('lockTitle').textContent = s.locked ? 'ล็อกอยู่' : 'ล็อก';
   $('lockSub').textContent = s.locked ? 'กดเพื่อปลดล็อก' : 'คลิกทะลุได้';
@@ -50,6 +51,56 @@ for (const g of $$('.chips[data-k]')) {
     if (v != null) { s[g.dataset.k] = v; render(); save(s); }
   });
 }
+const THEMES = [
+  ['ค่าเริ่มต้น', { nameColor: '#7dd3fc', textColor: '#ffffff', accent: '#ff4d6d', bgOpacity: 30, msgOpacity: 55, radius: 14, font: DEFAULTS.font, anim: 'slide' }],
+  ['Neon', { nameColor: '#39ff14', textColor: '#e0fffa', accent: '#00e5ff', bgOpacity: 15, msgOpacity: 75, radius: 6, font: '"Bahnschrift", "Leelawadee UI", sans-serif', anim: 'pop' }],
+  ['Minimal', { nameColor: '#e4e4e7', textColor: '#ffffff', accent: '#a1a1aa', bgOpacity: 0, msgOpacity: 0, radius: 0, font: DEFAULTS.font, anim: 'fade' }],
+  ['น่ารัก', { nameColor: '#ff8fc7', textColor: '#fff5fb', accent: '#ffb3d9', bgOpacity: 10, msgOpacity: 60, radius: 22, font: '"Leelawadee UI", Tahoma, sans-serif', anim: 'pop' }],
+  ['Sunset', { nameColor: '#ffb86b', textColor: '#fff7ed', accent: '#ff6b6b', bgOpacity: 25, msgOpacity: 60, radius: 12, font: DEFAULTS.font, anim: 'rise' }],
+  ['Ocean', { nameColor: '#67e8f9', textColor: '#ecfeff', accent: '#3b82f6', bgOpacity: 25, msgOpacity: 60, radius: 16, font: DEFAULTS.font, anim: 'slide' }],
+];
+for (const [name, t] of THEMES) {
+  const b = document.createElement('button');
+  b.className = 'theme';
+  const sw = document.createElement('i');
+  sw.style.cssText = `background:rgba(18,18,28,${Math.max(t.msgOpacity, 35) / 100});border-radius:${Math.min(t.radius, 12)}px;color:${t.textColor};font-family:${t.font};box-shadow:inset 3px 0 0 ${t.accent}`;
+  const n = document.createElement('b');
+  n.style.color = t.nameColor;
+  n.textContent = 'ผู้ชม';
+  sw.append(n, 'สวัสดี 👋');
+  b.append(sw, name);
+  b.onclick = () => { s = { ...s, ...t }; render(); save(s); };
+  $('themes').append(b);
+}
+
+function fillVoices() {
+  const voices = speechSynthesis.getVoices();
+  const sel = $('voice');
+  sel.replaceChildren(new Option('อัตโนมัติ (ภาษาไทย)', ''), ...voices.map((v) => new Option(`${v.name} (${v.lang})`, v.name)));
+  sel.value = s.ttsVoice;
+  $('voiceHint').textContent = voices.some((v) => v.lang.startsWith('th'))
+    ? ''
+    : 'ไม่พบเสียงภาษาไทยในเครื่อง — ติดตั้งได้ที่ Settings → Time & language → Speech → Add voices → ไทย';
+}
+speechSynthesis.onvoiceschanged = fillVoices;
+fillVoices();
+$('voice').onchange = () => { s.ttsVoice = $('voice').value; save(s); };
+$('testAlert').onclick = () => emit('test-alert');
+
+T.core.invoke('get_autostart').then((on) => ($('autostart').checked = on));
+$('autostart').onchange = (e) => T.core.invoke('set_autostart', { on: e.target.checked }).catch(() => (e.target.checked = !e.target.checked));
+
+T.core.invoke('check_update').then((v) => {
+  if (!v) return;
+  $('updateVer').textContent = 'v' + v;
+  $('update').hidden = false;
+}).catch(() => {}); // offline or no release yet: stay quiet
+$('updateBtn').onclick = async () => {
+  $('updateBtn').disabled = true;
+  $('updateBtn').textContent = 'กำลังอัปเดต...';
+  try { await T.core.invoke('install_update'); } catch (e) { $('updateBtn').textContent = 'อัปเดตไม่สำเร็จ ลองใหม่'; $('updateBtn').disabled = false; }
+};
+
 for (const b of $$('.tabs button')) b.onclick = () => (document.body.dataset.tab = b.dataset.tab);
 
 const PF = {
