@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8" />
+<title>Chatlive</title>
+<link rel="stylesheet" href="main.css" />
+</head>
+<body data-tab="connect">
+  <svg width="0" height="0" style="position:absolute">
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12Z"/></symbol>
+    <symbol id="i-palette" viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 0 18c1.1 0 1.7-.9 1.4-1.9-.4-1.3.5-2.6 1.9-2.6H17a4 4 0 0 0 4-4c0-5-4-9.5-9-9.5Z"/><circle cx="7.5" cy="11.5" r="1"/><circle cx="10.5" cy="7.5" r="1"/><circle cx="15.5" cy="8.5" r="1"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+    <symbol id="i-move" viewBox="0 0 24 24"><path d="M4 4h6M4 4v6M4 4l6 6M20 20h-6M20 20v-6M20 20l-6-6"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.4 8.3 8 9 4.6-.7 8-4 8-9V6l-8-3Z"/><path d="m9 12 2 2 4-4"/></symbol>
+    <symbol id="i-min" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  </svg>
+
+  <header class="titlebar" data-tauri-drag-region>
+    <div class="brand" data-tauri-drag-region>
+      <div class="logo"><svg><use href="#i-chat" /></svg></div>
+      <span data-tauri-drag-region>Chatlive</span>
+    </div>
+    <div class="pill" id="pill" data-tauri-drag-region><span class="dot" id="dot"></span><span id="status">ยังไม่ได้เชื่อมต่อ</span></div>
+    <div class="winbtns">
+      <button id="wmin" title="ย่อ"><svg><use href="#i-min" /></svg></button>
+      <button id="wclose" class="close" title="ปิด (แอปยังทำงานที่ System Tray)"><svg><use href="#i-x" /></svg></button>
+    </div>
+  </header>
+
+  <nav class="tabs">
+    <button data-tab="connect"><svg><use href="#i-link" /></svg>เชื่อมต่อ</button>
+    <button data-tab="text"><svg><use href="#i-chat" /></svg>ข้อความ</button>
+    <button data-tab="look"><svg><use href="#i-palette" /></svg>หน้าตา</button>
+    <span class="tab-ink"></span>
+  </nav>
+
+  <main>
+    <!-- CONNECT -->
+    <section class="page" data-page="connect">
+      <div class="card hero-card">
+        <div class="field">
+          <svg class="ficon"><use href="#i-link" /></svg>
+          <input id="url" placeholder="วางลิงก์ YouTube หรือ Twitch แล้วกด Enter" spellcheck="false" />
+          <button class="addbtn" id="connect">เพิ่ม</button>
+        </div>
+        <p class="hint">เพิ่มได้หลายช่องพร้อมกัน · youtube.com/watch?v=… · youtube.com/@ช่อง/live · twitch.tv/ช่อง</p>
+        <div class="sources" id="sources"></div>
+        <button class="btn ghost" id="disconnect">เชื่อมต่อใหม่ทั้งหมด</button>
+      </div>
+
+      <div class="tiles">
+        <button class="tile" id="toggle"><svg><use href="#i-eye" /></svg><b>แสดง / ซ่อน</b><small>กล่องแชท</small></button>
+        <button class="tile" id="lock"><svg><use href="#i-lock" /></svg><b id="lockTitle">ล็อก</b><small id="lockSub">คลิกทะลุได้</small></button>
+        <button class="tile" id="center"><svg><use href="#i-move" /></svg><b>ย้ายกล่อง</b><small>ไปมุมซ้ายบน</small></button>
+        <button class="tile" id="test"><svg><use href="#i-spark" /></svg><b>ทดสอบ</b><small>ส่งแชทตัวอย่าง</small></button>
+      </div>
+
+      <div class="card list">
+        <label class="opt">
+          <svg class="oicon"><use href="#i-shield" /></svg>
+          <span><b>ซ่อนจากการอัดจอ / OBS</b><small>เห็นได้แค่บนจอคุณคนเดียว</small></span>
+          <input type="checkbox" data-k="hideFromCapture" /><i class="sw"></i>
+        </label>
+        <label class="opt">
+          <svg class="oicon"><use href="#i-move" /></svg>
+          <span><b>แถบหัวกล่องแชท</b><small>โผล่เมื่อเอาเมาส์ชี้ ใช้ลากย้าย</small></span>
+          <input type="checkbox" data-k="showHeader" /><i class="sw"></i>
+        </label>
+      </div>
+    </section>
+
+    <!-- TEXT -->
+    <section class="page" data-page="text">
+      <div class="card">
+        <h3>ความเร็วแชท</h3>
+        <div class="chips" data-k="speed">
+          <button data-v="fast">⚡ เร็วสุด</button><button data-v="balanced">สมดุล</button><button data-v="smooth">นุ่มนวล</button>
+        </div>
+        <p class="hint">เร็วสุด = แชทเด้งทันทีที่มีคนพิมพ์ · นุ่มนวล = ค่อยๆ ไหลทีละข้อความ (ช้ากว่าเล็กน้อย)</p>
+        <div class="range"><span>หน่วงเวลาเพิ่ม</span><input type="range" min="0" max="30" data-k="delaySec" data-u="s" data-zero="ไม่หน่วง" /><output></output></div>
+        <label class="opt slim">
+          <span><b>ไอคอนแพลตฟอร์ม</b></span>
+          <input type="checkbox" data-k="showPlatform" /><i class="sw"></i>
+        </label>
+      </div>
+      <div class="card">
+        <h3>ขนาด</h3>
+        <div class="range"><span>ตัวอักษร</span><input type="range" min="10" max="40" data-k="fontSize" data-u="px" /><output></output></div>
+        <div class="range"><span>ชื่อผู้แชท</span><input type="range" min="9" max="36" data-k="nameSize" data-u="px" /><output></output></div>
+        <div class="range"><span>ระยะห่าง</span><input type="range" min="0" max="20" data-k="spacing" data-u="px" /><output></output></div>
+      </div>
+      <div class="card">
+        <h3>การแสดงผล</h3>
+        <div class="range"><span>จำนวนสูงสุด</span><input type="range" min="5" max="200" data-k="maxMsgs" /><output></output></div>
+        <div class="range"><span>หายไปเองหลัง</span><input type="range" min="0" max="120" data-k="fadeSec" data-u="s" data-zero="ไม่หาย" /><output></output></div>
+        <label class="opt slim">
+          <span><b>รูปโปรไฟล์</b></span>
+          <input type="checkbox" data-k="avatars" /><i class="sw"></i>
+        </label>
+        <div class="range"><span>ขนาดรูป</span><input type="range" min="16" max="64" data-k="avatarSize" data-u="px" /><output></output></div>
+      </div>
+      <div class="card">
+        <h3>แอนิเมชัน</h3>
+        <div class="chips" data-k="anim">
+          <button data-v="slide">สไลด์</button><button data-v="rise">ลอยขึ้น</button><button data-v="pop">เด้ง</button><button data-v="fade">จาง</button><button data-v="none">ไม่มี</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LOOK -->
+    <section class="page" data-page="look">
+      <div class="preview" id="preview">
+        <div class="pv-msg"><i class="pv-av" style="background:#f59e0b"></i><div><span class="pv-name">สมชาย</span><span>สวัสดีครับ ไลฟ์สนุกมาก 🔥</span></div></div>
+        <div class="pv-msg"><i class="pv-av" style="background:#6366f1"></i><div><span class="pv-name">น้องเมย์</span><span>เป็นกำลังใจให้นะคะ 💖</span></div></div>
+        <div class="pv-msg"><i class="pv-av" style="background:#10b981"></i><div><span class="pv-name">GamerX</span><span>gg ez 555</span></div></div>
+      </div>
+      <div class="card">
+        <h3>สี</h3>
+        <div class="swatches">
+          <label><input type="color" data-k="nameColor" /><i></i>ชื่อ</label>
+          <label><input type="color" data-k="textColor" /><i></i>ข้อความ</label>
+          <label><input type="color" data-k="accent" /><i></i>สีหลัก</label>
+        </div>
+      </div>
+      <div class="card">
+        <h3>พื้นหลังและรูปทรง</h3>
+        <div class="range"><span>พื้นหลังกรอบ</span><input type="range" min="0" max="100" data-k="bgOpacity" data-u="%" /><output></output></div>
+        <div class="range"><span>พื้นหลังข้อความ</span><input type="range" min="0" max="100" data-k="msgOpacity" data-u="%" /><output></output></div>
+        <div class="range"><span>ความโค้งมุม</span><input type="range" min="0" max="30" data-k="radius" data-u="px" /><output></output></div>
+      </div>
+      <div class="card">
+        <h3>ฟอนต์</h3>
+        <div class="chips" data-k="font">
+          <button data-v='"Segoe UI", "Leelawadee UI", Tahoma, sans-serif'>Segoe</button>
+          <button data-v='"Leelawadee UI", Tahoma, sans-serif'>Leelawadee</button>
+          <button data-v='Tahoma, sans-serif'>Tahoma</button>
+          <button data-v='"Bahnschrift", "Leelawadee UI", sans-serif'>Bahnschrift</button>
+          <button data-v='Consolas, "Leelawadee UI", monospace'>Consolas</button>
+        </div>
+      </div>
+      <button class="btn ghost wide" id="reset">คืนค่าเริ่มต้นทั้งหมด</button>
+    </section>
+  </main>
+
+  <script type="module" src="main.js"></script>
+</body>
+</html>
