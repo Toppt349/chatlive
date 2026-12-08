@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build --no-bundle",
-    "test": "node test/yt.test.mjs"
+    "test": "node test/yt.test.mjs",
+    "installer": "tauri build"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2.13.0"
