@@ -23,6 +23,26 @@ assert.deepEqual(m.runs, [{ t: 'สวัสดี ' }, { t: '😀' }, { img: 'h
 assert.equal(m.type, 'paid'); assert.equal(m.amount, '฿100.00'); assert.equal(m.color, '#ffca28');
 assert.equal(m.avatar, 'https://yt3/x.jpg'); assert.ok(m.badges.mod);
 assert.deepEqual(parseAction({ removeChatItemAction: { targetItemId: 'z' } }), { remove: 'z' });
+
+// a channel that is offline, then live, then drops: waits, connects, never repeats a message
+{
+  const realTimeout = globalThis.setTimeout;
+  globalThis.setTimeout = (f) => realTimeout(f, 0);
+  const page = '<link rel="canonical" href="https://www.youtube.com/watch?v=jfKfPfyJRdk">';
+  const chat = `"INNERTUBE_API_KEY":"k" var ytInitialData = ${JSON.stringify({ contents: { liveChatRenderer: { continuations: [{ x: { continuation: 'c' } }] } } })};</script>`;
+  const poll = JSON.stringify({ continuationContents: { liveChatContinuation: { continuations: [{ x: { continuation: 'c' } }],
+    actions: [{ addChatItemAction: { item: { liveChatTextMessageRenderer: { id: 'm1', authorName: { simpleText: 'a' } } } } }] } } });
+  const script = ['<html>offline</html>', page, chat, poll, '{}', page, chat, poll];
+  const items = [], states = [];
+  await new Promise((done) => {
+    const stop = startChat('https://www.youtube.com/@x/live', async () => script.shift() ?? (stop(), done(), '{}'),
+      (x) => items.push(...x), (k) => states.push(k));
+  });
+  assert.deepEqual(states, ['connecting', 'retry', 'live', 'retry', 'live']);
+  assert.equal(items.length, 1);
+  await new Promise((done) => startChat('youtube nonsense', async () => '', () => {}, (k) => k === 'error' && done()));
+  globalThis.setTimeout = realTimeout;
+}
 console.log('unit ok');
 
 const url = process.argv[2];

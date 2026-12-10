@@ -73,7 +73,7 @@ export function toItem({ tags, cmd, text }) {
 // same contract as yt.startChat: returns stop()
 export function startTwitch(input, onItems, onStatus) {
   const chan = channelFrom(input);
-  let stopped = false, ws = null, retry = 0;
+  let stopped = false, ws = null, retry = 0, watchdog;
   if (!chan) { onStatus('error', 'ลิงก์ Twitch ไม่ถูกต้อง'); return () => {}; }
   const open = () => {
     onStatus(retry ? 'retry' : 'connecting', 'กำลังเชื่อมต่อ...');
@@ -84,7 +84,11 @@ export function startTwitch(input, onItems, onStatus) {
       ws.send('NICK justinfan' + Math.floor(10000 + Math.random() * 80000));
       ws.send('JOIN #' + chan);
     };
+    // Twitch pings about every 5 min; silence for longer means the connection is dead
+    const alive = (sock) => { clearTimeout(watchdog); watchdog = setTimeout(() => sock.close(), 360000); };
+    alive(ws);
     ws.onmessage = (e) => {
+      alive(ws);
       const items = [];
       for (const line of e.data.split('\r\n')) {
         if (!line) continue;
@@ -104,5 +108,5 @@ export function startTwitch(input, onItems, onStatus) {
     };
   };
   open();
-  return () => { stopped = true; ws?.close(); };
+  return () => { stopped = true; clearTimeout(watchdog); ws?.close(); };
 }

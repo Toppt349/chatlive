@@ -25,8 +25,7 @@ function render() {
   renderSources();
   $('voice').value = s.ttsVoice;
   $('lock').classList.toggle('on', s.locked);
-  $('lockTitle').textContent = s.locked ? 'ล็อกอยู่' : 'ล็อก';
-  $('lockSub').textContent = s.locked ? 'กดเพื่อปลดล็อก' : 'คลิกทะลุได้';
+  $('lockTitle').textContent = s.locked ? 'ปลดล็อก' : 'ล็อก';
   const p = $('preview').style;
   const vars = {
     '--fs': s.fontSize + 'px', '--ns': s.nameSize + 'px', '--r': s.radius + 'px', '--gap': s.spacing + 'px', '--av': s.avatarSize + 'px',

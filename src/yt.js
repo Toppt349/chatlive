@@ -16,7 +16,7 @@ export async function resolveId(input, http) {
   const id = videoId(input);
   if (id) return id;
   const path = input.trim().split(/youtube\.com\//)[1];
-  if (!path) throw fatal('ลิงก์ไม่ถูกต้อง');
+  if (!path) throw Object.assign(fatal('ลิงก์ไม่ถูกต้อง'), { badLink: true });
   // channel links like youtube.com/@name/live → find the live video id
   const html = await http(BASE + path);
   const m = html.match(/<link rel="canonical" href="https:\/\/www\.youtube\.com\/watch\?v=([\w-]{11})"/);
@@ -80,51 +80,61 @@ export function initialData(html) {
 // opts() is read every poll so speed changes apply live; fast → poll up to 2x/s
 export function startChat(input, http, onItems, onStatus, opts = () => ({})) {
   let stopped = false;
-  (async () => {
-    try {
-      onStatus('connecting', 'กำลังเชื่อมต่อ...');
-      const id = await resolveId(input, http);
-      const html = await http(`${BASE}live_chat?is_popout=1&v=${id}`);
-      const key = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
-      const ver = html.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION":"([^"]+)"/)?.[1] || '2.20250101.00.00';
-      const lcr = initialData(html)?.contents?.liveChatRenderer;
-      if (!key || !lcr) throw fatal('ไม่พบแชทสด (ไลฟ์จบแล้ว หรือปิดแชทไว้)');
-      // prefer "Live chat" (all messages) over "Top chat"
-      let cont =
-        lcr.header?.liveChatHeaderRenderer?.viewSelector?.sortFilterSubMenuRenderer?.subMenuItems?.at(-1)
-          ?.continuation?.reloadContinuationData?.continuation ||
-        Object.values(lcr.continuations[0])[0].continuation;
-      onStatus('live', 'เชื่อมต่อแล้ว');
-      const seen = new Set();
-      let errors = 0;
-      while (!stopped) {
-        let wait;
-        try {
-          const body = JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver } }, continuation: cont });
-          const res = JSON.parse(await http(`${BASE}youtubei/v1/live_chat/get_live_chat?key=${key}&prettyPrint=false`, body));
-          const lc = res.continuationContents?.liveChatContinuation;
-          const cd = lc?.continuations?.[0] && Object.values(lc.continuations[0])[0];
-          if (!cd?.continuation) throw fatal('ไลฟ์จบแล้ว');
-          cont = cd.continuation;
-          const fast = opts().fast;
-          wait = Math.min(Math.max(cd.timeoutMs || 1500, fast ? 500 : 1000), fast ? 1000 : 3000);
-          const items = (lc.actions || [])
-            .map(parseAction)
-            .filter((x) => x && (x.remove || (!seen.has(x.id) && seen.add(x.id))));
-          if (seen.size > 5000) seen.clear();
-          if (items.length && !stopped) onItems(items, wait);
-          if (errors) onStatus('live', 'เชื่อมต่อแล้ว');
-          errors = 0;
-        } catch (e) {
-          if (e.fatal) throw e;
-          errors++;
-          wait = Math.min(2000 * errors, 15000);
-          onStatus('retry', `กำลังเชื่อมต่อใหม่... (${e.message || e})`);
-        }
-        await sleep(wait);
+  const seen = new Set(); // outlives reconnects so old messages are not shown twice
+
+  async function session() {
+    const id = await resolveId(input, http);
+    const html = await http(`${BASE}live_chat?is_popout=1&v=${id}`);
+    const key = html.match(/"INNERTUBE_API_KEY":"([^"]+)"/)?.[1];
+    const ver = html.match(/"INNERTUBE_CONTEXT_CLIENT_VERSION":"([^"]+)"/)?.[1] || '2.20250101.00.00';
+    const lcr = initialData(html)?.contents?.liveChatRenderer;
+    if (!key || !lcr) throw fatal('ไลฟ์ยังไม่เริ่มหรือจบแล้ว');
+    // prefer "Live chat" (all messages) over "Top chat"
+    let cont =
+      lcr.header?.liveChatHeaderRenderer?.viewSelector?.sortFilterSubMenuRenderer?.subMenuItems?.at(-1)
+        ?.continuation?.reloadContinuationData?.continuation ||
+      Object.values(lcr.continuations[0])[0].continuation;
+    let errors = 0, live = false;
+    while (!stopped) {
+      let wait;
+      try {
+        const body = JSON.stringify({ context: { client: { clientName: 'WEB', clientVersion: ver } }, continuation: cont });
+        const res = JSON.parse(await http(`${BASE}youtubei/v1/live_chat/get_live_chat?key=${key}&prettyPrint=false`, body));
+        if (stopped) return;
+        const lc = res.continuationContents?.liveChatContinuation;
+        const cd = lc?.continuations?.[0] && Object.values(lc.continuations[0])[0];
+        if (!cd?.continuation) throw fatal('ไลฟ์จบแล้ว');
+        cont = cd.continuation;
+        const fast = opts().fast;
+        wait = Math.min(Math.max(cd.timeoutMs || 1500, fast ? 500 : 1000), fast ? 1000 : 3000);
+        const items = (lc.actions || [])
+          .map(parseAction)
+          .filter((x) => x && (x.remove || (!seen.has(x.id) && seen.add(x.id))));
+        if (seen.size > 5000) seen.clear();
+        if (items.length) onItems(items, wait);
+        if (!live || errors) onStatus('live', 'เชื่อมต่อแล้ว');
+        live = true;
+        errors = 0;
+      } catch (e) {
+        if (e.fatal || ++errors > 5) throw e; // the continuation token may have expired: start over
+        wait = Math.min(2000 * errors, 15000);
+        if (!stopped) onStatus('retry', `กำลังเชื่อมต่อใหม่... (${e.message || e})`);
       }
-    } catch (e) {
-      if (!stopped) onStatus('error', String(e.message || e));
+      await sleep(wait);
+    }
+  }
+
+  (async () => {
+    onStatus('connecting', 'กำลังเชื่อมต่อ...');
+    while (!stopped) {
+      try {
+        await session();
+      } catch (e) {
+        if (stopped) return;
+        if (e.badLink) return onStatus('error', e.message);
+        onStatus('retry', e.fatal ? `รอไลฟ์ (${e.message})` : `กำลังเชื่อมต่อใหม่... (${e.message || e})`);
+        await sleep(30000);
+      }
     }
   })();
   return () => (stopped = true);
