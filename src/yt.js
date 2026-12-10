@@ -12,7 +12,7 @@ export function videoId(input) {
   return input.match(/(?:[?&]v=|youtu\.be\/|\/live\/|\/shorts\/|\/embed\/)([\w-]{11})/)?.[1] || null;
 }
 
-async function resolveId(input, http) {
+export async function resolveId(input, http) {
   const id = videoId(input);
   if (id) return id;
   const path = input.trim().split(/youtube\.com\//)[1];

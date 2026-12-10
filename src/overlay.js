@@ -1,5 +1,6 @@
 import { T, load, save } from './common.js';
-import { startSource, labelOf } from './sources.js';
+import { startSource, labelOf, platformOf } from './sources.js';
+import { startViewers } from './viewers.js';
 import { judge, plainText } from './filter.js';
 
 const win = T.window.getCurrentWindow();
@@ -9,6 +10,7 @@ let s = load();
 let stops = [];
 let quietUntil = 0; // no alerts for the backlog a source sends right after connecting
 let each = {}; // url → { kind, msg }
+let counts = {}; // url → viewers
 let status = { kind: 'idle', msg: 'ยังไม่ได้เชื่อมต่อ', each };
 
 function apply(n) {
@@ -139,10 +141,23 @@ function enqueue(items, spread) {
   }, base + i * gap));
 }
 
+function showViewers() {
+  const sum = {};
+  for (const url in counts) sum[platformOf(url)] = (sum[platformOf(url)] || 0) + counts[url];
+  document.getElementById('viewers').replaceChildren(...Object.entries(sum).filter(([, n]) => n > 0).map(([p, n]) => {
+    const chip = el('span');
+    chip.append(el('i', 'plat ' + p), n.toLocaleString('en-US'));
+    chip.ariaLabel = `${p} คนดู ${n} คน`;
+    return chip;
+  }));
+}
+
 function connect(urls) {
   for (const stop of stops) stop();
   stops = [];
   each = {};
+  counts = {};
+  showViewers();
   list.replaceChildren();
   trim();
   quietUntil = Date.now() + 5000;
@@ -150,6 +165,7 @@ function connect(urls) {
     each[url] = { kind: 'connecting', msg: 'กำลังเชื่อมต่อ...', label: labelOf(url) };
     const onStatus = (kind, msg) => { if (each[url]) { each[url] = { ...each[url], kind, msg }; publish(); } };
     stops.push(startSource(url, http, enqueue, onStatus, () => ({ fast: s.speed === 'fast' })));
+    stops.push(startViewers(url, http, (n) => { counts[url] = n; showViewers(); }));
   }
   publish();
 }

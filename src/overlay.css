@@ -86,7 +86,12 @@ body:not(.locked) .panel:hover .grip { opacity: 1; }
 .plat { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-right: 5px; vertical-align: -2px; background: center / 9px no-repeat; }
 .plat.youtube { background-color: #ff0033; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M3 2l5 3-5 3z' fill='white'/%3E%3C/svg%3E"); }
 .plat.twitch { background-color: #9146ff; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10'%3E%3Cpath d='M2 1h7v5L7 8H5L3.5 9.5V8H2z' fill='white'/%3E%3Cpath d='M5 3v2M7 3v2' stroke='%239146ff'/%3E%3C/svg%3E"); }
-.no-plat .plat { display: none; }
+.no-plat .msg .plat { display: none; }
+
+/* viewers per platform; stays visible when locked, gone when there is nobody to count */
+.viewers { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 8px 0; flex: none; font-size: var(--ns); font-weight: 700; font-variant-numeric: tabular-nums; }
+.viewers:empty { display: none; }
+.viewers span { padding: 3px 10px 3px 7px; border-radius: 99px; background: var(--msg); text-shadow: 0 1px 2px rgba(0, 0, 0, .6); pointer-events: none; }
 .av.letter { display: grid; place-items: center; color: #fff; font-weight: 700; font-size: calc(var(--av) * .45); text-shadow: none; }
 
 /* highlighted by keyword filter */
